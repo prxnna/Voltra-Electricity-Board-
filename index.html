@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voltra Electricity Board</title>
+<meta name="claude:search" content="Voltra is an electricity board management web app. Add consumers, enter meter readings, generate slab-based electricity bills with fixed charge and duty, and track paid and pending bills on a dashboard. Data is saved in the browser. Dark navy and electric yellow theme.">
+<meta name="description" content="Electricity board management demo: consumers, meter readings, bill generation and payment tracking.">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#070b1a;--card:#0e1530;--line:#1f2b57;--y:#ffd23f;--b:#2b6cff;--t:#eef2ff;--m:#8e9cc9;--ok:#2ee6a0;--bad:#ff6b6b}
+body{margin:0;background:radial-gradient(800px 420px at 90% -10%,rgba(43,108,255,.28),transparent),var(--bg);color:var(--t);font:400 16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:1080px;margin:0 auto;padding:22px 18px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.logo{font-size:1.7rem;font-weight:800;letter-spacing:.04em}.logo b{color:var(--y)}
+.logo small{display:block;font-size:.7rem;letter-spacing:.3em;color:var(--m);font-weight:500;text-transform:uppercase}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:transparent;border:1px solid var(--line);color:var(--m);padding:9px 16px;border-radius:99px;font:600 .85rem inherit;cursor:pointer;transition:all .2s}
+nav button.on,nav button:hover{background:var(--y);color:#111;border-color:var(--y)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+h2{margin:0 0 14px;font-size:1.15rem}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.stat b{display:block;font-size:1.7rem;color:var(--y)}.stat span{color:var(--m);font-size:.8rem;text-transform:uppercase;letter-spacing:.1em}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}
+label{display:grid;gap:5px;font-size:.78rem;color:var(--m);text-transform:uppercase;letter-spacing:.08em}
+input,select{background:#0a1028;border:1px solid var(--line);border-radius:8px;color:var(--t);padding:10px;font:inherit;font-size:.95rem}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--b);outline-offset:1px}
+.btn{background:var(--y);color:#111;border:0;border-radius:8px;padding:11px 18px;font:700 .85rem inherit;cursor:pointer;transition:transform .2s}
+.btn:hover{transform:translateY(-2px)}.btn.s{padding:6px 12px;font-size:.75rem}.btn.g{background:transparent;border:1px solid var(--line);color:var(--t)}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9rem;min-width:560px}
+th{text-align:left;color:var(--m);font-size:.74rem;text-transform:uppercase;letter-spacing:.1em;padding:8px;border-bottom:1px solid var(--line)}td{padding:10px 8px;border-bottom:1px solid var(--line)}
+.tag{padding:3px 10px;border-radius:99px;font-size:.75rem;font-weight:700}.paid{background:rgba(46,230,160,.15);color:var(--ok)}.pend{background:rgba(255,107,107,.15);color:var(--bad)}
+.bill dl{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:0}.bill dt{color:var(--m)}.bill dd{margin:0;text-align:right}.bill .tot{font-size:1.3rem;color:var(--y);font-weight:800}
+.hide{display:none}.note{color:var(--m);font-size:.82rem}.empty{color:var(--m);padding:10px 0}
+@media(max-width:760px){.stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><b>⚡</b> Volt<b>ra</b><small>Electricity Board</small></div>
+    <nav id="nav"><button data-v="dash" class="on">Dashboard</button><button data-v="cons">Consumers</button><button data-v="gen">Generate bill</button><button data-v="bills">Bills</button></nav>
+  </header>
+
+  <section id="dash">
+    <div class="stats"><div class="stat"><b id="s1">0</b><span>Consumers</span></div><div class="stat"><b id="s2">0</b><span>Bills</span></div><div class="stat"><b id="s3">₹0</b><span>Collected</span></div><div class="stat"><b id="s4">₹0</b><span>Pending</span></div></div>
+    <div class="card" style="margin-top:16px"><h2>Tariff (illustrative)</h2>
+      <p class="note">Domestic: first 100 units ₹3.00, next 100 ₹4.50, next 300 ₹6.00, above 500 ₹8.00, fixed charge ₹50. Commercial: ₹8.50 per unit, fixed charge ₹150. Electricity duty 5%. Edit the <code>T</code> object in the code to match your board.</p>
+      <button class="btn g" id="sampleBtn" type="button">Load sample data</button> <button class="btn g" id="resetBtn" type="button">Clear all data</button></div>
+  </section>
+
+  <section id="cons" class="hide">
+    <div class="card"><h2>Add consumer</h2>
+      <form id="cf"><label>Name<input name="name" required maxlength="60"></label><label>Meter number<input name="meter" required maxlength="20"></label>
+      <label>Category<select name="cat"><option>Domestic</option><option>Commercial</option></select></label><label>Address<input name="addr" maxlength="80"></label><button class="btn" type="submit">Add</button></form></div>
+    <div class="card tw"><h2>Consumers</h2><table><thead><tr><th>Name</th><th>Meter</th><th>Category</th><th>Address</th><th></th></tr></thead><tbody id="ct"></tbody></table></div>
+  </section>
+
+  <section id="gen" class="hide">
+    <div class="card"><h2>Generate bill</h2>
+      <form id="gf"><label>Consumer<select name="cid" id="gc" required></select></label><label>Month<input type="month" name="month" required></label>
+      <label>Previous reading<input type="number" name="prev" min="0" step="1" required></label><label>Current reading<input type="number" name="curr" min="0" step="1" required></label><button class="btn" type="submit">Calculate</button></form>
+      <p class="note" id="gerr" aria-live="polite"></p></div>
+    <div class="card bill hide" id="prev"><h2>Bill preview</h2><dl id="pd"></dl><p style="margin:16px 0 0"><button class="btn" id="saveBill" type="button">Save bill</button></p></div>
+  </section>
+
+  <section id="bills" class="hide">
+    <div class="card tw"><h2>Bills</h2><table><thead><tr><th>Month</th><th>Consumer</th><th>Units</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody id="bt"></tbody></table></div>
+  </section>
+</div>
+<script>
+(function(){
+var KEY='voltra:v1',db={consumers:[],bills:[]},draft=null;
+try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.consumers&&s.bills)db=s}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+var $=function(s){return document.querySelector(s)};
+function esc(x){return String(x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function inr(n){return '₹'+n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+var T={Domestic:{fixed:50,slabs:[[100,3],[100,4.5],[300,6],[Infinity,8]]},Commercial:{fixed:150,slabs:[[Infinity,8.5]]}};
+function calc(cat,units){
+  var left=units,energy=0,rows=[],t=T[cat];
+  for(var i=0;i<t.slabs.length&&left>0;i++){var u=Math.min(left,t.slabs[i][0]);rows.push([u+' units × ₹'+t.slabs[i][1],u*t.slabs[i][1]]);energy+=u*t.slabs[i][1];left-=u}
+  var duty=(energy+t.fixed)*.05;
+  return{rows:rows,energy:energy,fixed:t.fixed,duty:duty,total:energy+t.fixed+duty};
+}
+function view(v){['dash','cons','gen','bills'].forEach(function(id){$('#'+id).classList.toggle('hide',id!==v)});
+  document.querySelectorAll('#nav button').forEach(function(b){b.classList.toggle('on',b.dataset.v===v)});render()}
+function render(){
+  var paid=0,pend=0;db.bills.forEach(function(b){b.paid?paid+=b.total:pend+=b.total});
+  $('#s1').textContent=db.consumers.length;$('#s2').textContent=db.bills.length;$('#s3').textContent=inr(paid);$('#s4').textContent=inr(pend);
+  $('#ct').innerHTML=db.consumers.length?db.consumers.map(function(c){return '<tr><td>'+esc(c.name)+'</td><td>'+esc(c.meter)+'</td><td>'+c.cat+'</td><td>'+esc(c.addr||'-')+'</td><td><button class="btn g s" data-del="'+c.id+'">Remove</button></td></tr>'}).join(''):'<tr><td colspan="5" class="empty">No consumers yet. Add one above.</td></tr>';
+  $('#gc').innerHTML=db.consumers.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+' · '+esc(c.meter)+'</option>'}).join('');
+  $('#bt').innerHTML=db.bills.length?db.bills.slice().reverse().map(function(b){return '<tr><td>'+esc(b.month)+'</td><td>'+esc(b.name)+'<br><span class="note">'+esc(b.meter)+'</span></td><td>'+b.units+'</td><td>'+inr(b.total)+'</td><td><span class="tag '+(b.paid?'paid':'pend')+'">'+(b.paid?'Paid':'Pending')+'</span></td><td><button class="btn g s" data-pay="'+b.id+'">'+(b.paid?'Mark pending':'Mark paid')+'</button></td></tr>'}).join(''):'<tr><td colspan="6" class="empty">No bills yet. Generate one first.</td></tr>';
+}
+document.querySelectorAll('#nav button').forEach(function(b){b.onclick=function(){view(b.dataset.v)}});
+$('#cf').onsubmit=function(e){e.preventDefault();var f=new FormData(e.target);
+  db.consumers.push({id:Date.now()+'',name:f.get('name').trim(),meter:f.get('meter').trim(),cat:f.get('cat'),addr:f.get('addr').trim()});save();e.target.reset();render()};
+$('#ct').onclick=function(e){var id=e.target.dataset.del;if(id){db.consumers=db.consumers.filter(function(c){return c.id!==id});save();render()}};
+$('#gf').onsubmit=function(e){e.preventDefault();var f=new FormData(e.target),err=$('#gerr');err.textContent='';
+  var c=db.consumers.filter(function(x){return x.id===f.get('cid')})[0],prev=+f.get('prev'),curr=+f.get('curr');
+  if(!c){err.textContent='Add a consumer first.';return}
+  if(curr<prev){err.textContent='Current reading must be greater than or equal to the previous reading.';return}
+  var units=curr-prev,r=calc(c.cat,units);
+  draft={id:Date.now()+'',cid:c.id,name:c.name,meter:c.meter,cat:c.cat,month:f.get('month'),prev:prev,curr:curr,units:units,energy:r.energy,fixed:r.fixed,duty:r.duty,total:r.total,paid:false};
+  var h='<dt>Consumer</dt><dd>'+esc(c.name)+' ('+c.cat+')</dd><dt>Units consumed</dt><dd>'+units+'</dd>';
+  r.rows.forEach(function(x){h+='<dt>'+x[0]+'</dt><dd>'+inr(x[1])+'</dd>'});
+  h+='<dt>Fixed charge</dt><dd>'+inr(r.fixed)+'</dd><dt>Electricity duty (5%)</dt><dd>'+inr(r.duty)+'</dd><dt class="tot">Total</dt><dd class="tot">'+inr(r.total)+'</dd>';
+  $('#pd').innerHTML=h;$('#prev').classList.remove('hide')};
+$('#saveBill').onclick=function(){if(!draft)return;db.bills.push(draft);draft=null;save();$('#prev').classList.add('hide');$('#gf').reset();view('bills')};
+$('#bt').onclick=function(e){var id=e.target.dataset.pay;if(!id)return;db.bills.forEach(function(b){if(b.id===id)b.paid=!b.paid});save();render()};
+$('#sampleBtn').onclick=function(){
+  var a={id:'s1',name:'Anitha R',meter:'MDU-1001',cat:'Domestic',addr:'Anna Nagar, Madurai'},b={id:'s2',name:'Sri Murugan Stores',meter:'MDU-2040',cat:'Commercial',addr:'Town Hall Road, Madurai'};
+  if(!db.consumers.some(function(c){return c.id==='s1'}))db.consumers.push(a);
+  if(!db.consumers.some(function(c){return c.id==='s2'}))db.consumers.push(b);
+  if(!db.bills.some(function(x){return x.id==='b1'})){[[a,'2026-10',1200,1385,true],[b,'2026-10',4000,4260,false]].forEach(function(s,i){var u=s[3]-s[2],r=calc(s[0].cat,u);db.bills.push({id:'b'+(i+1),cid:s[0].id,name:s[0].name,meter:s[0].meter,cat:s[0].cat,month:s[1],prev:s[2],curr:s[3],units:u,energy:r.energy,fixed:r.fixed,duty:r.duty,total:r.total,paid:s[4]})})}
+  save();render()};
+$('#resetBtn').onclick=function(){if(this.dataset.arm){db={consumers:[],bills:[]};save();render();this.textContent='Clear all data';delete this.dataset.arm}else{this.dataset.arm=1;this.textContent='Click again to confirm'}};
+render();
+})();
+</script>
+</body>
+</html>
